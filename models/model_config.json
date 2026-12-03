@@ -1,6 +1,28 @@
 {
   "model": "XGBoost",
-  "threshold": 0.5,
+  "threshold": 0.4,
+  "threshold_selection": "validation_only",
+  "threshold_justification": "Threshold 0.4 is conservative: it catches 67 of 76 validation fraud cases versus 66 at 0.5, at the cost of 12 additional false alerts.",
+  "validation_metrics": {
+    "0.4": {
+      "precision": 0.6907,
+      "recall": 0.8816,
+      "f1": 0.7746,
+      "tn": 45290,
+      "fp": 30,
+      "fn": 9,
+      "tp": 67
+    },
+    "0.5": {
+      "precision": 0.7857,
+      "recall": 0.8684,
+      "f1": 0.825,
+      "tn": 45302,
+      "fp": 18,
+      "fn": 10,
+      "tp": 66
+    }
+  },
   "feature_names": [
     "Time",
     "V1",
