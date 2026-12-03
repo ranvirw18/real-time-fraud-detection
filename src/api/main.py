@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Any
 
 from fastapi import FastAPI, Query
+from fastapi.params import Depends
+from sqlalchemy.orm import Session
 
 from src.api.schemas import (
     PredictionResponse,
@@ -13,11 +14,17 @@ from src.api.schemas import (
     TransactionRecord,
 )
 from src.ml.inference import FraudInferenceEngine
+from src.database.database import create_database_tables, get_db
+from src.database.models import TransactionPrediction
 
 
 app = FastAPI(title="Real-Time Fraud Detection", version="0.2.0")
 engine = FraudInferenceEngine()
-transaction_history: list[dict[str, Any]] = []
+
+
+@app.on_event("startup")
+def startup_database() -> None:
+    create_database_tables()
 
 
 @app.get("/health")
@@ -26,18 +33,20 @@ def health() -> dict[str, str]:
 
 
 @app.post("/predict", response_model=PredictionResponse)
-def predict(transaction: TransactionFeatures) -> PredictionResponse:
+def predict(
+    transaction: TransactionFeatures,
+    db: Session = Depends(get_db),
+) -> PredictionResponse:
     score, label, top_features = engine.predict(transaction.model_dump())
     timestamp = datetime.now(timezone.utc)
-    transaction_history.append(
-        {
-            "id": len(transaction_history) + 1,
-            "score": score,
-            "label": label,
-            "explanation": top_features,
-            "timestamp": timestamp,
-        }
+    record = TransactionPrediction(
+        score=score,
+        label=label,
+        explanation=top_features,
+        timestamp=timestamp,
     )
+    db.add(record)
+    db.commit()
     return PredictionResponse(
         score=score,
         label=label,
@@ -49,6 +58,22 @@ def predict(transaction: TransactionFeatures) -> PredictionResponse:
 def get_transactions(
     limit: int = Query(default=100, ge=1, le=1000),
     offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
 ) -> list[TransactionRecord]:
-    page = transaction_history[offset : offset + limit]
-    return [TransactionRecord.model_validate(record) for record in page]
+    records = (
+        db.query(TransactionPrediction)
+        .order_by(TransactionPrediction.id.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+    return [
+        TransactionRecord(
+            id=record.id,
+            score=record.score,
+            label=record.label,
+            explanation=record.explanation,
+            timestamp=record.timestamp,
+        )
+        for record in records
+    ]

@@ -27,7 +27,9 @@ class Settings(BaseSettings):
     mysql_password: str = "change_me"
     mysql_database: str = "fraud_detection"
 
-    model_path: Path = PROJECT_ROOT / "models" / "xgboost_pipeline.joblib"
+    model_path: Path = PROJECT_ROOT / "models" / "xgb_model.json"
+    model_config_path: Path = PROJECT_ROOT / "models" / "model_config.json"
+    database_url: str = "sqlite:///./fraud.db"
 
     data_raw_dir: Path = PROJECT_ROOT / "data" / "raw"
     data_processed_dir: Path = PROJECT_ROOT / "data" / "processed"
