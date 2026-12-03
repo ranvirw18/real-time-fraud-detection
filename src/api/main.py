@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 from fastapi import FastAPI, Query
@@ -18,13 +19,18 @@ from src.database.database import create_database_tables, get_db
 from src.database.models import TransactionPrediction
 
 
-app = FastAPI(title="Real-Time Fraud Detection", version="0.2.0")
-engine = FraudInferenceEngine()
-
-
-@app.on_event("startup")
-def startup_database() -> None:
+@asynccontextmanager
+async def lifespan(app: FastAPI):
     create_database_tables()
+    yield
+
+
+app = FastAPI(
+    title="Real-Time Fraud Detection",
+    version="0.2.0",
+    lifespan=lifespan,
+)
+engine = FraudInferenceEngine()
 
 
 @app.get("/health")
