@@ -40,6 +40,13 @@ data/reports/*
 # Trained models
 models/*
 !models/.gitkeep
+!models/*.json
+
+# Reproducible evaluation and explanation reports
+!reports/
+reports/*
+!reports/*.json
+!reports/*.png
 
 # OS / editor
 .DS_Store

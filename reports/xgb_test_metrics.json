@@ -1,0 +1,14 @@
+{
+  "model": "XGBoost",
+  "threshold": 0.5,
+  "average_precision": 0.82290244638379,
+  "precision": 0.7238095238095238,
+  "recall": 0.8,
+  "f1": 0.76,
+  "confusion_matrix": {
+    "tn": 56622,
+    "fp": 29,
+    "fn": 19,
+    "tp": 76
+  }
+}
