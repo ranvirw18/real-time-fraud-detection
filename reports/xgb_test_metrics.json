@@ -1,7 +1,7 @@
 {
   "model": "XGBoost",
   "threshold": 0.5,
-  "average_precision": 0.82290244638379,
+  "average_precision": 0.8229024463837901,
   "precision": 0.7238095238095238,
   "recall": 0.8,
   "f1": 0.76,
