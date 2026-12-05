@@ -1,136 +1,110 @@
 # Real-Time Credit Card Fraud Detection
 
-End-to-end fraud-scoring project using the ULB credit-card dataset. The system validates transactions, estimates fraud probability with XGBoost, explains scores with SHAP, persists predictions in SQLAlchemy/MySQL, and serves FastAPI endpoints.
+## Project overview
 
-> The model flags transactions resembling labelled fraud; it cannot establish whether a customer authorised a payment.
+This project trains an XGBoost fraud classifier and serves real-time transaction scores through a FastAPI service. It records scored predictions in MySQL for operational monitoring.
+
+## Dataset
+
+The project uses the ULB Credit Card Fraud Detection dataset: 283K deduplicated transactions, with approximately 0.17% fraud cases. The data is highly imbalanced and contains 30 model features: `Time`, `V1` through `V28`, and `Amount`.
+
+## Model and results
+
+The final deployed decision threshold is **0.97**, selected on the validation set.
+
+Final test results from 56,746 unseen transactions, including 95 fraud cases:
+
+| Metric | Result |
+|---|---:|
+| True negatives | 56,648 |
+| False positives | 3 |
+| False negatives | 26 |
+| True positives | 69 |
+| Fraud precision | 95.83% (69/72) |
+| Fraud recall | 72.63% (69/95) |
+| Fraud F1-score | 82.63% |
+
+Compared with the old 0.5 threshold, raising the threshold to 0.97 cut false positives from 29 to 3. This is a precision-focused trade-off: the model misses more fraud cases, so recall is lower.
 
 ## Architecture
 
 ```text
-Transaction JSON
-      |
-      v
-FastAPI (/predict, /health, /transactions)
-      |
-      v
-XGBoost model + SHAP explanation
-      |
-      v
-SQLAlchemy -> SQLite (local) or MySQL (Docker)
+client -> FastAPI -> XGBoost -> MySQL
 ```
 
-## Repository layout
+The FastAPI service exposes health, prediction, and daily statistics endpoints. Prediction logging is best-effort: if MySQL logging fails, `/predict` still returns the score and sets `logged` to `false`.
 
-- `src/ml/prepare_dataset.py`: real Kaggle CSV validation and quality profiling
-- `src/ml/inference.py`: reusable model loading, prediction, thresholding, and SHAP output
-- `src/api/`: Pydantic schemas and FastAPI endpoints
-- `src/database/`: SQLAlchemy models and persistence
-- `models/`: saved XGBoost model and model configuration
-- `reports/`: measured test metrics and SHAP plots
-- `notebooks/`: EDA and model-training experiments
-- `tests/`: dataset, inference, API, and database tests
+## Setup and run
 
-## Dataset
-
-The project uses the [ULB Credit Card Fraud Detection dataset](https://www.kaggle.com/datasets/mlg-ulb/creditcardfraud).
-
-- 284,807 source transactions
-- 283,726 rows after exact-deduplicate processing
-- 473 fraud cases after deduplication
-- 492 fraud cases in the original dataset
-- Features: `Time`, `V1`-`V28`, `Amount`
-- Target: `Class` (`0` legitimate, `1` potentially fraudulent)
-
-Place `creditcard.csv` at `data/raw/creditcard.csv`. The CSV is not committed because the data has its own terms.
-
-## Measured model results
-
-The test set was not used for threshold selection.
-
-The validation data shortlisted thresholds 0.4 and 0.5:
-
-| Validation threshold | Precision | Recall | F1 | TP | FN | FP |
-|---|---:|---:|---:|---:|---:|---:|
-| 0.4 | 0.6907 | 0.8816 | 0.7746 | 67 | 9 | 30 |
-| 0.5 | 0.7857 | 0.8684 | 0.8250 | 66 | 10 | 18 |
-
-The final deployed threshold is **0.4**. It was selected to be conservative: it catches one additional validation fraud case, accepting 12 additional false alerts.
-
-The locked test result at threshold 0.5 is:
-
-| Metric | Result |
-|---|---:|
-| Average precision | 0.8229 |
-| Precision | 0.7238 |
-| Recall | 0.8000 |
-| F1 | 0.7600 |
-| True negatives | 56,622 |
-| False positives | 29 |
-| False negatives | 19 |
-| True positives | 76 |
-
-These are real notebook outputs. No separate test-set metrics are claimed for threshold 0.4.
-
-## Local setup
-
-Python 3.13 is supported by the current environment.
+Create and activate a virtual environment:
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
-Copy-Item .env.example .env
 ```
 
-Prepare and profile the real dataset:
+Start MySQL for local development:
 
 ```powershell
-python -m src.ml.prepare_dataset
-python -m pytest -q
+docker run -d --name fraud-mysql -e MYSQL_ROOT_PASSWORD=rootpass -e MYSQL_DATABASE=fraud_db -e MYSQL_USER=fraud_user -e MYSQL_PASSWORD=ChangeMe123! -p 3307:3306 -v fraud_mysql_data:/var/lib/mysql mysql:8
 ```
 
-Run the API locally with SQLite:
+The database connection can be configured with `FRAUD_DB_URL`. The default is `mysql+pymysql://fraud_user:ChangeMe123!@127.0.0.1:3307/fraud_db`.
+
+Start the API:
 
 ```powershell
 uvicorn src.api.main:app --reload
 ```
 
-Open `http://localhost:8000/docs`.
+Open `http://127.0.0.1:8000/docs` for the interactive API documentation.
 
-Example prediction:
+## API usage
 
-```powershell
-$body = @{
-  Time = 0
-  Amount = 10
-} 
-for ($i = 1; $i -le 28; $i++) {
-  $body["V$i"] = 0
-}
-Invoke-RestMethod -Method Post -Uri http://localhost:8000/predict -ContentType "application/json" -Body ($body | ConvertTo-Json)
-```
-
-## Docker
-
-Docker Compose starts the API and MySQL:
+Check service health:
 
 ```powershell
-$env:MYSQL_PASSWORD = "change_me"
-$env:MYSQL_ROOT_PASSWORD = "change_root_me"
-docker compose up --build
+curl http://127.0.0.1:8000/health
 ```
 
-The API is available at `http://localhost:8000`.
+Score a transaction:
 
-## API endpoints
+```powershell
+curl -X POST "http://127.0.0.1:8000/predict" ^
+  -H "Content-Type: application/json" ^
+  -d "{\"features\":{\"Time\":0,\"V1\":0,\"V2\":0,\"V3\":0,\"V4\":0,\"V5\":0,\"V6\":0,\"V7\":0,\"V8\":0,\"V9\":0,\"V10\":0,\"V11\":0,\"V12\":0,\"V13\":0,\"V14\":0,\"V15\":0,\"V16\":0,\"V17\":0,\"V18\":0,\"V19\":0,\"V20\":0,\"V21\":0,\"V22\":0,\"V23\":0,\"V24\":0,\"V25\":0,\"V26\":0,\"V27\":0,\"V28\":0,\"Amount\":10}}"
+```
 
-- `GET /health`: service and model status
-- `POST /predict`: score a transaction and return label plus top SHAP features
-- `GET /transactions?limit=100&offset=0`: read persisted predictions
+The prediction response includes `fraud_probability`, `is_fraud`, `threshold`, `latency_ms`, and `logged`.
 
-## Data and secret handling
+`GET /stats` returns daily prediction totals, flagged counts, flag rates, and average latency.
 
-- Do not commit `data/raw/creditcard.csv`
-- Do not commit `.env`
-- Use environment variables for database credentials
-- The API persists score, label, explanation, and timestamp
+## Project structure
+
+```text
+.
+|-- src/
+|   |-- api/
+|   |   `-- main.py
+|   |-- database/
+|   |   `-- db.py
+|   `-- ml/
+|-- models/
+|-- reports/
+|-- notebooks/
+|-- data/
+|-- tests/
+|-- requirements.txt
+`-- README.md
+```
+
+## Limitations
+
+The model flags transactions that resemble labelled fraud; it cannot determine whether a customer authorised a payment. Results come from one dataset and one train/test split.
+
+## Roadmap
+
+- Planned: Docker Compose for the API and MySQL
+- Planned: SHAP explanations
+- Planned: pytest test suite
