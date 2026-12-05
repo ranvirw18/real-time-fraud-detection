@@ -1,1 +1,1 @@
-"""MySQL persistence package. Implemented in a later stage."""
+﻿"""MySQL persistence package: prediction logging and daily stats."""
