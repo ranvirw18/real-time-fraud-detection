@@ -1,6 +1,6 @@
 {
   "model": "XGBoost",
-  "threshold": 0.5,
+  "threshold": 0.97,
   "feature_names": [
     "Time",
     "V1",
