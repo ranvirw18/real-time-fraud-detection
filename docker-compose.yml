@@ -22,7 +22,7 @@ services:
     restart: unless-stopped
     environment:
       APP_ENV: production
-      DATABASE_URL: mysql+pymysql://fraud_app:${MYSQL_PASSWORD:-change_me}@mysql:3306/fraud_detection
+      FRAUD_DB_URL: mysql+pymysql://fraud_app:${MYSQL_PASSWORD:-change_me}@mysql:3306/fraud_detection
       MODEL_PATH: /app/models/xgb_model.json
       MODEL_CONFIG_PATH: /app/models/model_config.json
     ports:
