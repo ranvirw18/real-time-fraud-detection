@@ -6,8 +6,10 @@ from pathlib import Path
 import pandas as pd
 import xgboost as xgb
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
+from src.api.schemas import TransactionFeatures
 from src.database.db import get_daily_stats, init_db, log_prediction
 
 BASE_DIR = Path(__file__).resolve().parents[2]
@@ -35,7 +37,12 @@ app = FastAPI(title="Real-Time Fraud Detection API", lifespan=lifespan)
 
 
 class Transaction(BaseModel):
-    features: dict[str, float]
+    features: TransactionFeatures
+
+
+@app.get("/", include_in_schema=False)
+def home() -> FileResponse:
+    return FileResponse(BASE_DIR / "src" / "api" / "static" / "index.html")
 
 
 @app.get("/health")
@@ -45,19 +52,20 @@ def health():
 
 @app.post("/predict")
 def predict(tx: Transaction):
-    missing = [f for f in FEATURES if f not in tx.features]
+    features = tx.features.model_dump()
+    missing = [f for f in FEATURES if f not in features]
     if missing:
         raise HTTPException(status_code=422, detail=f"Missing features: {missing}")
 
     start = time.perf_counter()
-    row = pd.DataFrame([[tx.features[f] for f in FEATURES]], columns=FEATURES)
+    row = pd.DataFrame([[features[f] for f in FEATURES]], columns=FEATURES)
     prob = float(model.predict_proba(row)[0, 1])
     latency_ms = round((time.perf_counter() - start) * 1000, 2)
     is_fraud = prob >= THRESHOLD
 
     logged = True
     try:
-        log_prediction(prob, is_fraud, THRESHOLD, latency_ms, tx.features)
+        log_prediction(prob, is_fraud, THRESHOLD, latency_ms, features)
     except Exception as e:
         logged = False
         print(f"DB logging failed: {e}")

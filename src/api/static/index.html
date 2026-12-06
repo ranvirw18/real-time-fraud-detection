@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fraud Detection Demo</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, "Segoe UI", sans-serif;
+      color: #172033;
+      background: #f3f6fb;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    main { width: min(860px, calc(100% - 32px)); margin: 48px auto; }
+    header { margin-bottom: 24px; }
+    h1 { margin: 0 0 8px; font-size: clamp(1.7rem, 4vw, 2.3rem); }
+    p { color: #596579; line-height: 1.55; }
+    a { color: #245cdb; }
+    .card {
+      padding: 24px;
+      border: 1px solid #dfe5ef;
+      border-radius: 14px;
+      background: #fff;
+      box-shadow: 0 8px 28px #1720330b;
+    }
+    label { display: block; margin-bottom: 10px; font-weight: 650; }
+    textarea {
+      display: block;
+      width: 100%;
+      min-height: 440px;
+      padding: 14px;
+      border: 1px solid #cbd4e2;
+      border-radius: 9px;
+      font: 13px/1.5 Consolas, "Courier New", monospace;
+      resize: vertical;
+    }
+    textarea:focus { outline: 2px solid #8daeff; border-color: #4678e8; }
+    button {
+      margin-top: 16px;
+      padding: 11px 18px;
+      border: 0;
+      border-radius: 8px;
+      color: #fff;
+      background: #245cdb;
+      font: inherit;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    button:disabled { opacity: .65; cursor: wait; }
+    #result, #error { margin-top: 18px; }
+    #result h2 { margin-top: 0; }
+    #result pre { overflow-x: auto; margin-bottom: 0; }
+    #error { color: #a32626; white-space: pre-wrap; }
+    .links { margin-top: 18px; }
+    @media (max-width: 600px) {
+      main { margin: 24px auto; }
+      .card { padding: 18px; }
+      textarea { min-height: 360px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Real-Time Fraud Detection</h1>
+      <p>Submit transaction features to the model and review its fraud score and decision.</p>
+      <p class="links"><a href="/docs">API documentation</a> · <a href="/health">Service health</a></p>
+    </header>
+    <section class="card">
+      <form id="prediction-form">
+        <label for="payload">Transaction JSON</label>
+        <textarea id="payload" spellcheck="false" required>{
+  "features": {
+    "Time": 0,
+    "V1": 0, "V2": 0, "V3": 0, "V4": 0, "V5": 0, "V6": 0, "V7": 0,
+    "V8": 0, "V9": 0, "V10": 0, "V11": 0, "V12": 0, "V13": 0, "V14": 0,
+    "V15": 0, "V16": 0, "V17": 0, "V18": 0, "V19": 0, "V20": 0, "V21": 0,
+    "V22": 0, "V23": 0, "V24": 0, "V25": 0, "V26": 0, "V27": 0, "V28": 0,
+    "Amount": 10
+  }
+}</textarea>
+        <p>Replace the sample values with numeric transaction features for a meaningful prediction.</p>
+        <button id="submit" type="submit">Score transaction</button>
+      </form>
+      <div id="error" role="alert" hidden></div>
+      <section id="result" aria-live="polite" hidden>
+        <h2>Prediction result</h2>
+        <pre id="result-json"></pre>
+      </section>
+    </section>
+  </main>
+  <script>
+    const form = document.querySelector("#prediction-form");
+    const button = document.querySelector("#submit");
+    const errorBox = document.querySelector("#error");
+    const resultBox = document.querySelector("#result");
+    const resultJson = document.querySelector("#result-json");
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      errorBox.hidden = true;
+      resultBox.hidden = true;
+      button.disabled = true;
+      button.textContent = "Scoring...";
+
+      try {
+        let body;
+        try {
+          body = JSON.parse(document.querySelector("#payload").value);
+        } catch (error) {
+          throw new Error(`Invalid request JSON: ${error.message}`);
+        }
+        const response = await fetch("/predict", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        const data = await response.json();
+        if (!response.ok) {
+          throw new Error(typeof data.detail === "string"
+            ? data.detail
+            : JSON.stringify(data.detail, null, 2));
+        }
+        resultJson.textContent = JSON.stringify(data, null, 2);
+        resultBox.hidden = false;
+      } catch (error) {
+        errorBox.textContent = error.message;
+        errorBox.hidden = false;
+      } finally {
+        button.disabled = false;
+        button.textContent = "Score transaction";
+      }
+    });
+  </script>
+</body>
+</html>
